@@ -133,6 +133,8 @@ const DIALOGO=[[.6,'Aquí es donde todo comenzó: una noche de diciembre, una ga
 /* Correo que recibe las respuestas (servicio FormSubmit). Después de activarlo puedes
    cambiar el correo por la clave que te manden, para que no se vea en el código. */
 const CORREO='fernandogl2005@gmail.com';
+/* Clave de Web3Forms (web3forms.com). Va entre las comillas. Puede ser pública. */
+const CLAVE='';
 const PROPUESTA={pregunta:'{n}, ¿quieres hacer tu vida junto a mí, hasta el final?',si:'Sí, toda la vida',no:'No',
  telefono:'', // opcional, con lada: '525512345678' abre directo el chat de Fernando
  mensajeSi:'Sí, Fernando. Quiero hacer mi vida junto a ti, hasta el final. ❤️🐱🎄',mensajeNo:'Fernando, ya vi tu regalo. Mi respuesta es que no. Gracias por todo el cariño que le pusiste.'};
@@ -486,9 +488,14 @@ async function enviar(){
  if(!contesto||enviado===contesto)return;const que=contesto,prueba=antes==='menu',av=m=>{if(contesto===que&&!$('duda').hidden)$('dp').textContent=m;$('estado').textContent=m};enviado=que;av('Mandándole tu respuesta a Fernando…');
  const d={_subject:(prueba?'[Prueba] ':'')+(que==='si'?'¡Dijo que SÍ! 💖 Gatitos en Navidad':'Ya contestó tu pregunta. Gatitos en Navidad'),_template:'box',_captcha:'false','Respuesta final':que==='si'?PROPUESTA.si:PROPUESTA.no,'Apodo que escribió':nombre||'(lo dejó vacío)','Corazones':String(corazones)};
  PREGUNTAS.forEach((q,i)=>{if(resp[i])d[(i+1)+'. '+q.gato+': '+q.q]=resp[i]});
- try{const x=await fetch('https://formsubmit.co/ajax/'+CORREO,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(d)}),j=await x.json();if(!x.ok||String(j.success)!=='true')throw new Error(j.message||x.status);av('Listo, tu respuesta ya va en camino a Fernando.')}
- catch(e){console.warn('Correo:',e.message);enviado='';av('No se pudo mandar el correo. Mándasela por WhatsApp, por favor.')}}
-function responde(si){contesto=si?'si':'no';const u='https://wa.me/'+PROPUESTA.telefono+'?text='+encodeURIComponent(si?PROPUESTA.mensajeSi:PROPUESTA.mensajeNo);
+ const manda=async(url,cuerpo,seg)=>{const c=new AbortController(),t0=setTimeout(()=>c.abort(),seg*1000);try{const x=await fetch(url,{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(cuerpo)}),j=await x.json();if(!x.ok||String(j.success)!=='true')throw new Error(j.message||x.status)}finally{clearTimeout(t0)}};
+ const {_subject,_template,_captcha,...datos}=d,vias=[];
+ if(CLAVE)for(let n=0;n<2;n++)vias.push(()=>manda('https://api.web3forms.com/submit',{access_key:CLAVE,subject:_subject,from_name:'Gatitos en Navidad',...datos},25));
+ vias.push(()=>manda('https://formsubmit.co/ajax/'+CORREO,d,100));
+ for(const v of vias){try{await v();av('Listo, tu respuesta ya va en camino a Fernando.');return}catch(e){console.warn('Correo:',e.message)}}
+ enviado='';av('No se pudo mandar el correo. Mándasela por WhatsApp, por favor.')}
+function paraWa(si){const m=si?PROPUESTA.mensajeSi:PROPUESTA.mensajeNo;if(!si)return m;const t=PREGUNTAS.map((q,i)=>resp[i]?'*'+q.q+'*\n'+resp[i]:'').filter(Boolean).join('\n\n');return t&&t.length<3500?m+'\n\n'+t:m}
+function responde(si){contesto=si?'si':'no';const u='https://wa.me/'+PROPUESTA.telefono+'?text='+encodeURIComponent(paraWa(si));
  nota=0;meta=si;luces=si?1:0;$('dt').textContent=si?'¡Dijiste que sí!':'Gracias por decirme la verdad';$('dp').textContent=si?'Los gatitos están brincando de felicidad. Fernando está esperando tu respuesta: mándasela.':'Tu respuesta está bien, y se respeta. Te dejó una carta para despedirse. Al abrirla, le llega tu respuesta.';$('db').textContent='';
  const a=document.createElement('a');a.className='wa';a.target='_blank';a.rel='noopener';a.href=u;a.textContent=si?'Mandársela por WhatsApp':'Escribirle por WhatsApp';$('db').append(a);$('wa2').href=u;$('wa2').hidden=false;boton('Leer su carta','sec',finCine);if(!si)boton('Toqué «No» por error','sec',()=>{contesto='';pide(false)});if(si){fx.miau();fx.cor();enviar()}}
 function finCine(){enviar();$('duda').hidden=true;$('cine').hidden=true;nota=0;if(antes==='menu'){contesto='';enviado='';$('wa2').hidden=true;modo='menu';$('menu').hidden=false;return}modo='fin';$('hud').hidden=false;carta()}
